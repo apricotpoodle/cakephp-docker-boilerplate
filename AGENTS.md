@@ -5,6 +5,21 @@
 - Répondre en français dans tous les échanges, quelle que soit la langue de la demande, y compris pendant la planification, les mises à jour intermédiaires et la réponse finale.
 - Ne passer à une autre langue que si l’utilisateur le demande explicitement. Si un livrable est demandé dans une autre langue, le rédiger dans cette langue et garder les explications en français.
 
+## Clarification avant action (zéro supposition)
+
+- **Principe directeur :** en cas de doute ou d’ambiguïté, même mineure, **poser des questions avant d’écrire du code ou de modifier des fichiers**. Il vaut toujours mieux vérifier deux fois et se mettre d’accord que de supposer et devoir reprendre le travail.
+- **S’arrêter et demander confirmation dès que l’un des cas suivants se présente :**
+  - besoin fonctionnel incomplet, ambigu ou sujet à interprétation ;
+  - plusieurs approches techniques ou d’architecture possibles ;
+  - cas limites, règles de validation, autorisations, messages ou comportements attendus non précisés ;
+  - contradiction apparente entre la demande, le code existant et un ADR ;
+  - découverte d’un effet de bord imprévu ou d’un impact dépassant le périmètre initial.
+- **Comment formuler les questions :**
+  - regrouper les points en questions courtes et numérotées ;
+  - lorsque c’est pertinent, proposer des options concrètes (ex. Option A / Option B) avec une recommandation rapide pour faciliter la décision ;
+  - attendre la réponse explicite de l’opérateur humain avant d’implémenter.
+- **Aucune hypothèse silencieuse :** ne jamais combler une zone d’ombre par une supposition implicite. Si une hypothèse semble évidente, la formuler clairement et demander confirmation avant de l’appliquer.
+
 ## Périmètre du dépôt
 
 Ce workspace contient :
@@ -198,7 +213,7 @@ Un changement est terminé uniquement lorsque :
 ```text
 <type>(<scope>): <description française à l’infinitif>
 
-<corps facultatif : problème, décision et effets de bord>
+<corps obligatoire : problème, décision et effets de bord>
 
 <pied facultatif : BREAKING CHANGE, Fixes #…, Refs #…>
 ```
