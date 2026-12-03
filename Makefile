@@ -9,7 +9,7 @@ endif
 
 SHELL               := /bin/bash
 .DEFAULT_GOAL       := help
-.PHONY: help menu help.all help.docker help.tests help.maintenance setup init up down clean ps logs config network.list network.inspect network.create network.delete php.bash shell composer.install composer.update ide-helper.sync ide-helper.illuminate db.migrate db.seed cache.clear gdae.notifications migration.connection-check migration.export migration.mapping migration.quality tree.check tree.check.departments tree.check.menus tree.check.config tree.alert.test integrity.audit cs.check cs.fix lint stan analyse test.unit test.quick test.database.check test.integration test.workflow test.api test.coverage test.coverage.policies test.coverage.clean test.all test.all.report test.style check check.all
+.PHONY: help menu help.all help.docker help.tests help.maintenance setup init up down clean ps logs config network.list network.inspect network.create network.delete php.bash shell composer.install composer.update ide-helper.sync ide-helper.illuminate db.migrate db.seed cache.clear gdae.notifications migration.connection-check migration.export migration.mapping migration.quality tree.check tree.check.departments tree.check.menus tree.check.config tree.alert.test integrity.audit cs.check cs.fix lint stan analyse test.unit test.javascript test.quick test.database.check test.integration test.workflow test.api test.coverage test.coverage.policies test.coverage.clean test.all test.all.report test.style check check.all
 
 # ==============================================================================
 # VARIABLES & COULEURS
@@ -95,6 +95,7 @@ help.all:
 	@printf "  $(GREEN)make cs.fix$(RESET)           Corrige le style du code (phpcbf).\n"
 	@printf "  $(GREEN)make stan$(RESET)             Lance l'analyse statique du code (PHPStan).\n"
 	@printf "  $(GREEN)make test.unit$(RESET)        Lance les tests unitaires sans accès à la base de données.\n"
+	@printf "  $(GREEN)make test.javascript$(RESET) Lance les tests JavaScript avec Node.js.\n"
 	@printf "  $(GREEN)make test.integration$(RESET) Lance les tests ORM sur la base MySQL daetf2_test.\n"
 	@printf "  $(GREEN)make test.all$(RESET)         Lance toute la suite PHPUnit avec le détail des scénarios.\n"
 	@printf "  $(GREEN)make test.workflow$(RESET)    Lance les tests du workflow et des vues SQL.\n"
@@ -142,7 +143,7 @@ help:
 	@printf "  $(GREEN)make ide-helper.sync$(RESET) Synchroniser les annotations et fichiers d'aide IDE.\n"
 	@printf "  $(GREEN)make ide-helper.illuminate$(RESET) Appliquer les améliorations de code IDE Helper.\n"
 	@printf "\n$(PURPLE)Vérifier avant livraison :$(RESET)\n"
-	@printf "  $(GREEN)make check$(RESET)       Style, analyse statique et tests unitaires.\n"
+	@printf "  $(GREEN)make check$(RESET)       Style, analyse statique, tests PHP unitaires et JavaScript.\n"
 	@printf "  $(GREEN)make check.all$(RESET)   Vérification complète avant livraison.\n"
 	@printf "  $(GREEN)make test.quick$(RESET)  Lancer les tests unitaires.\n"
 	@printf "  $(GREEN)make test.all$(RESET)    Lancer la suite PHPUnit complète.\n"
@@ -159,11 +160,12 @@ help:
 ## help.tests: Affiche les commandes de test et de vérification
 help.tests:
 	@printf "\n$(GREEN)Tests et vérifications$(RESET)\n\n"
-	@printf "  $(GREEN)make check$(RESET)            Style, PHPStan et tests unitaires.\n"
+	@printf "  $(GREEN)make check$(RESET)            Style, PHPStan, tests unitaires et JavaScript.\n"
 	@printf "  $(GREEN)make check.all$(RESET)        Vérification complète avant livraison.\n"
 	@printf "  $(GREEN)make lint$(RESET)             Vérifie le style PHP (phpcs).\n"
 	@printf "  $(GREEN)make analyse$(RESET)          Lance PHPStan.\n"
 	@printf "  $(GREEN)make test.quick$(RESET)       Tests unitaires sans MySQL.\n"
+	@printf "  $(GREEN)make test.javascript$(RESET) Tests JavaScript avec Node.js.\n"
 	@printf "  $(GREEN)make test.integration$(RESET) Tests ORM sur daetf2_test.\n"
 	@printf "  $(GREEN)make test.workflow$(RESET)    Tests workflow et vues SQL sur daetf2_test.\n"
 	@printf "  $(GREEN)make test.api$(RESET)         Tests HTTP sur daetf2_test.\n"
@@ -459,13 +461,18 @@ test.unit:
 ## test.quick: Alias lisible de test.unit
 test.quick: test.unit
 
+## test.javascript: Lance les tests JavaScript avec le runner natif de Node.js
+test.javascript:
+	@printf "$(CAKE_ICO)$(BLUE) Lancement des tests JavaScript...$(RESET)\n"
+	@cd app && node --test tests/js/*.test.mjs
+
 ## check.quality: Vérifie le style, l'analyse statique et la couverture des policies
 check.quality: lint analyse test.coverage.policies
 
-## check: Vérifie style, analyse statique et tests unitaires
-check: check.quality test.quick
+## check: Vérifie qualité, tests unitaires PHP et JavaScript
+check: check.quality test.quick test.javascript
 
-## check.all: Vérifie qualité, couverture, suite PHPUnit complète et style des tests
+## check.all: Vérifie qualité, couverture, suites PHP et JavaScript et style des tests
 check.all:
 	@set -u; \
 	report_file=$$(mktemp /tmp/daetf2-check-all.XXXXXX.txt); \
@@ -491,6 +498,7 @@ check.all:
 	}; \
 	run_phase "Qualité, analyse et couverture" "check.quality"; \
 	run_phase "Suite PHPUnit complète" "test.all"; \
+	run_phase "Suite JavaScript complète" "test.javascript"; \
 	run_phase "Style des tests" "test.style"; \
 	printf "|--------------------------------------------|------------|----------|\n"; \
 	if [ "$$status" -eq 0 ]; then \

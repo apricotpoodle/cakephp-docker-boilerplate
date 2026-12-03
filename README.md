@@ -96,7 +96,7 @@ Ne réutilisez jamais les valeurs fictives de `.env.example` et ne copiez jamais
 | `make composer.install` | Installe les dépendances de l'application. |
 | `make ide-helper.sync` | Actualise les annotations et les fichiers d’aide IDE CakePHP. |
 | `make db.migrate` / `make db.seed` | Applique les migrations / jeux de données CakePHP. |
-| `make check` | Lance PHP_CodeSniffer, PHPStan et les tests unitaires. |
+| `make check` | Lance PHP_CodeSniffer, PHPStan et les tests unitaires PHP et JavaScript. |
 
 ### Réparer les outils Composer du conteneur
 
@@ -135,6 +135,7 @@ Les tests utilisant la base de données doivent impérativement viser MySQL `dae
 | --- | --- |
 | `make test.unit` | Entités, politiques et services sans accès MySQL. |
 | `make test.quick` | Alias lisible de `make test.unit`. |
+| `make test.javascript` | Lance les tests JavaScript avec le runner natif de Node.js. |
 | `make test.integration` | Tests ORM et fixtures MySQL. |
 | `make test.api` | Tests HTTP des API et contrôleurs web. |
 | `make test.workflow` | Workflow de validation et vues SQL. |
@@ -161,6 +162,7 @@ Avant de partager une branche ou de demander sa fusion, exécuter localement :
 
 ```sh
 make test.all
+make test.javascript
 make test.style
 make cs.check
 make stan
