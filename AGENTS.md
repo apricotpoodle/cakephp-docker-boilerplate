@@ -7,7 +7,7 @@
 
 ## Clarification avant action (zéro supposition)
 
-- **Principe directeur :** en cas de doute ou d’ambiguïté, même mineure, **poser des questions avant d’écrire du code ou de modifier des fichiers**. Il vaut toujours mieux vérifier deux fois et se mettre d’accord que de supposer et devoir reprendre le travail.
+- **Principe directeur :** Toujours **poser des questions avant d’écrire du code ou de modifier des fichiers**. Il vaut toujours mieux vérifier deux fois et se mettre d’accord que de supposer et devoir reprendre le travail.
 - **S’arrêter et demander confirmation dès que l’un des cas suivants se présente :**
   - besoin fonctionnel incomplet, ambigu ou sujet à interprétation ;
   - plusieurs approches techniques ou d’architecture possibles ;
