@@ -1,0 +1,10 @@
+FROM mcr.microsoft.com/playwright:v1.65.2-noble
+
+WORKDIR /workspace/app
+
+COPY app/package.json app/package-lock.json ./
+
+ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
+    PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+
+RUN npm ci --no-audit --no-fund

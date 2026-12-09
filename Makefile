@@ -9,7 +9,7 @@ endif
 
 SHELL               := /bin/bash
 .DEFAULT_GOAL       := help
-.PHONY: help menu help.all help.docker help.tests help.maintenance setup init up down clean ps logs config network.list network.inspect network.create network.delete php.bash shell composer.install composer.update ide-helper.sync ide-helper.illuminate db.migrate db.seed cache.clear gdae.notifications migration.connection-check migration.export migration.mapping migration.quality tree.check tree.check.departments tree.check.menus tree.check.config tree.alert.test integrity.audit cs.check cs.fix lint stan analyse test.unit test.javascript test.quick test.database.check test.integration test.workflow test.api test.coverage test.coverage.policies test.coverage.clean test.all test.all.report test.style check check.all
+.PHONY: help menu help.all help.docker help.tests help.maintenance setup init up down clean ps logs config network.list network.inspect network.create network.delete php.bash shell composer.install composer.update ide-helper.sync ide-helper.illuminate db.migrate db.seed cache.clear gdae.notifications migration.connection-check migration.export migration.mapping migration.quality tree.check tree.check.departments tree.check.menus tree.check.config tree.alert.test integrity.audit cs.check cs.fix lint stan analyse test.unit test.javascript test.quick test.database.check test.integration test.workflow test.api test.e2e test.coverage test.coverage.policies test.coverage.clean test.all test.all.report test.style check check.all
 
 # ==============================================================================
 # VARIABLES & COULEURS
@@ -31,6 +31,8 @@ endif
 PROJECT_NETWORK     ?= devfab
 PROJECT_SUBNET      ?= 10.210.1.0/24
 PHP_SERVICE_NAME    ?= daeia
+COMPOSE_PROJECT_NAME ?= gdaetf2
+E2E_PROJECT_NAME    := $(if $(strip $(COMPOSE_PROJECT_NAME)),$(COMPOSE_PROJECT_NAME),gdaetf2)-e2e
 IDE_HELPER_PATH     ?= src
 PHPSTAN_MEMORY_LIMIT ?= 512M
 MIGRATION_EXPORT_DIR ?= /var/www/html/tmp/migration/exports
@@ -106,6 +108,7 @@ help.all:
 	@printf "  $(GREEN)make test.style$(RESET)       Vérifie le style des tests via PHP_CodeSniffer.\n"
 	@printf "  $(GREEN)make check.all$(RESET)        Vérification complète avant livraison.\n"
 	@printf "  $(GREEN)make test.api$(RESET)         Lance les tests HTTP sur la base MySQL daetf2_test.\n"
+	@printf "  $(GREEN)make test.e2e$(RESET)         Lance Chromium dans la pile E2E MySQL isolée.\n"
 	@printf "  $(GREEN)make test.database.check$(RESET) Vérifie que PHPUnit cible daetf2_test.\n"
 	@printf "\n$(PURPLE)Maintenance des arbres :$(RESET)\n"
 	@printf "  $(GREEN)make tree.check$(RESET)       Vérifie tous les arbres TreeBehavior sans les modifier.\n"
@@ -169,6 +172,7 @@ help.tests:
 	@printf "  $(GREEN)make test.integration$(RESET) Tests ORM sur daetf2_test.\n"
 	@printf "  $(GREEN)make test.workflow$(RESET)    Tests workflow et vues SQL sur daetf2_test.\n"
 	@printf "  $(GREEN)make test.api$(RESET)         Tests HTTP sur daetf2_test.\n"
+	@printf "  $(GREEN)make test.e2e$(RESET)        Tests Playwright avec une base MySQL jetable.\n"
 	@printf "  $(GREEN)make test.all$(RESET)         Suite PHPUnit complète sur daetf2_test.\n"
 	@printf "  $(GREEN)make test.coverage$(RESET)    Rapport de couverture PCOV temporaire.\n"
 	@printf "  $(GREEN)make test.coverage.policies$(RESET) Vérifie 100 %% des lignes des policies.\n"
@@ -512,6 +516,33 @@ check.all:
 test.database.check:
 	@docker compose exec -e XDEBUG_MODE=off -u www-data $(PHP_SERVICE_NAME) sh -lc 'case "$$DATABASE_TEST_URL" in */daetf2_test|*/daetf2_test\?*) ;; *) echo "Refus : DATABASE_TEST_URL doit cibler la base daetf2_test."; exit 1;; esac'
 	@printf "$(SUCCESS_ICO) Base de test MySQL daetf2_test confirmée.\n"
+
+## test.e2e: Lance Playwright dans une pile MySQL et Mailpit isolée puis la supprime
+test.e2e:
+	@set -Eeuo pipefail; \
+	if [ ! -f .env.e2e.local ]; then \
+		echo "Refus : créez .env.e2e.local depuis .env.e2e.example avant les tests E2E."; \
+		exit 2; \
+	fi; \
+	read_env() { sed -n "s/^$$1=//p" .env.e2e.local; }; \
+	database_host=$$(read_env E2E_MYSQL_HOST); \
+	database_name=$$(read_env E2E_MYSQL_DATABASE); \
+	bash tools/check-e2e-database.sh "$$database_host" "$$database_name"; \
+	compose=(docker compose --project-name "$(E2E_PROJECT_NAME)" --env-file .env.e2e.local -f docker-compose.e2e.yml); \
+	cleanup() { \
+		status=$$?; \
+		trap - EXIT; \
+		set +e; \
+		"$${compose[@]}" down --volumes --remove-orphans; \
+		cleanup_status=$$?; \
+		if [ "$$status" -eq 0 ]; then status=$$cleanup_status; fi; \
+		exit "$$status"; \
+	}; \
+	trap cleanup EXIT; \
+	"$${compose[@]}" up --detach --build mysql mailpit daeia; \
+	"$${compose[@]}" exec -T -u www-data daeia bin/cake migrations migrate; \
+	"$${compose[@]}" exec -T -u www-data daeia bin/cake seeds run E2eSeed; \
+	"$${compose[@]}" run --build --rm playwright npm run test:e2e
 
 ## test.integration: Lance les tests ORM avec fixtures et migrations sur daetf2_test
 test.integration: test.database.check

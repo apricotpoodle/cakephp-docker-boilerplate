@@ -12,20 +12,26 @@ Cette racine est un dépôt Git consacré à l’infrastructure. Le répertoire
 ├── .dockerfile/Dockerfile  Image PHP 8.3, Apache, Composer, Xdebug et PCOV
 ├── .env                   Configuration locale et secrets (non versionnée)
 ├── .env.example           Modèle de configuration sans secret
-├── docker-compose.yml     Service PHP/Apache, projet Compose gdaetf2
+├── docker-compose.yml     Service PHP/Apache, projet Compose configurable
+├── docker-compose.e2e.yml Pile E2E isolée (PHP, MySQL, Mailpit, Playwright)
 ├── docker-compose.override.yml  Surcharge locale facultative (Mailpit)
 ├── Makefile               Commandes d'exploitation, qualité et tests
 ├── docs/adr/              Décisions d’architecture du dépôt racine
 └── app/                   Application CakePHP et son dépôt Git propre
 ```
 
-La base MySQL n'est volontairement pas définie dans `docker-compose.yml`. Elle est un service externe ou partagé, accessible avec les variables `DATABASE_URL` et `DATABASE_TEST_URL` du fichier `.env`.
+La base MySQL de développement n'est volontairement pas définie dans
+`docker-compose.yml`. Elle est un service externe ou partagé, accessible avec
+les variables `DATABASE_URL` et `DATABASE_TEST_URL` du fichier `.env`. La pile
+E2E autonome utilise son propre MySQL 8.4 jetable.
 
-Le projet Compose racine porte explicitement le nom `gdaetf2` et son service
-applicatif le nom `daeia`; Docker Compose nomme donc le conteneur
-`gdaetf2-daeia-1`. Le fichier local ignoré `docker-compose.override.yml` peut
-ajouter Mailpit au poste de développement. Cette surcharge locale n'est pas
-utilisée en production.
+Le projet Compose racine utilise `COMPOSE_PROJECT_NAME` (par défaut
+`gdaetf2`) et son service applicatif `daeia`. Attribuez un nom différent à
+chaque checkout dans `.env` pour isoler ses conteneurs. La pile E2E reprend ce
+nom avec le suffixe `-e2e`. Le fichier local ignoré
+`docker-compose.override.yml` peut ajouter Mailpit au poste de développement ;
+le fichier exemple n'est jamais chargé automatiquement ni utilisé par la pile
+E2E.
 
 ## Prérequis
 
@@ -53,6 +59,9 @@ utilisée en production.
    make init
    ```
 
+Pour activer Mailpit local, copiez `docker-compose.override.example.yml` vers
+`docker-compose.override.yml`.
+
 L'application est accessible sur `http://localhost:${FORWARD_APACHE_PORT}`
 et, si les certificats sont présents, sur
 `https://localhost:${FORWARD_APACHE_PORT_HTTPS}`. Mailpit est disponible sur
@@ -65,6 +74,7 @@ Le fichier `.env` est local et ne doit jamais être commité. Il contient notamm
 
 | Variable | Rôle |
 | --- | --- |
+| `COMPOSE_PROJECT_NAME` | Nom isolé des conteneurs de ce checkout. |
 | `PROJECT_NETWORK` / `PROJECT_SUBNET` | Réseau Docker externe du projet. |
 | `FORWARD_APACHE_PORT` / `FORWARD_APACHE_PORT_HTTPS` | Ports HTTP et HTTPS publiés sur l'hôte. |
 | `DATABASE_URL` | Connexion MySQL utilisée par l'application. |
@@ -144,6 +154,26 @@ Les tests utilisant la base de données doivent impérativement viser MySQL `dae
 | `make test.coverage` | Suite complète avec PCOV, rapports Clover et HTML. |
 | `make test.coverage.clean` | Supprime les rapports de couverture temporaires. |
 | `make test.style` | Vérifie le style des fichiers de test. |
+| `make test.e2e` | Lance Chromium et MySQL 8.4 dans une pile jetable isolée. |
+
+### Tests end-to-end
+
+Créez le fichier local ignoré puis lancez la cible :
+
+```sh
+cp .env.e2e.example .env.e2e.local
+make test.e2e
+```
+
+La cible refuse toute base autre que le service `mysql` et le schéma
+`daetf2_e2e`, applique les migrations, crée le compte synthétique, lance
+Playwright puis retire les conteneurs, le réseau et les volumes de cette seule
+pile. Le fichier CakePHP local ignoré de l'application est remplacé dans le
+conteneur par une configuration E2E contrôlée. Le rapport HTML reste dans
+`app/playwright-report/`; les vidéos de chaque exécution ainsi que les traces et
+captures d'échec restent dans `app/test-results/`. Ces dossiers sont ignorés
+par Git. Mailpit E2E est disponible sur `http://localhost:18025` par défaut ;
+le serveur de développement conserve ses ports habituels.
 
 ### Couverture de code
 

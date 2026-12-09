@@ -1,0 +1,83 @@
+name: ${COMPOSE_PROJECT_NAME:-gdaetf2}-e2e
+
+services:
+  daeia:
+    build:
+      context: ./.dockerfile/
+      dockerfile: Dockerfile
+      network: host
+      args:
+        UID: ${UID:-1000}
+        GID: ${GID:-1000}
+    env_file:
+      - .env.e2e.local
+    environment:
+      APP_NAME: GDAETF2 E2E
+      APP_DEFAULT_LOCALE: fr_FR
+      APP_DEFAULT_TIMEZONE: Europe/Paris
+      DEBUG: "false"
+      TZ: Europe/Paris
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: "1025"
+    volumes:
+      - ./app:/var/www/html
+      - ./.dockerfile/app_local.e2e.php:/var/www/html/config/app_local.php:ro
+    ports:
+      - "127.0.0.1:${E2E_APACHE_PORT:-18080}:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD-SHELL", "status=$$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:80) || exit 1; case \"$$status\" in 2??|3??|403) exit 0 ;; *) exit 1 ;; esac"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${E2E_MYSQL_ROOT_PASSWORD:?Définir E2E_MYSQL_ROOT_PASSWORD dans .env.e2e.local}
+      MYSQL_DATABASE: ${E2E_MYSQL_DATABASE:?Définir E2E_MYSQL_DATABASE dans .env.e2e.local}
+      MYSQL_USER: ${E2E_MYSQL_USER:?Définir E2E_MYSQL_USER dans .env.e2e.local}
+      MYSQL_PASSWORD: ${E2E_MYSQL_PASSWORD:?Définir E2E_MYSQL_PASSWORD dans .env.e2e.local}
+    volumes:
+      - mysql_e2e_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping --host=127.0.0.1 --user=root --password=$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 20s
+
+  mailpit:
+    image: axllent/mailpit:v1.30.7
+    ports:
+      - "127.0.0.1:${E2E_MAILPIT_HTTP_PORT:-18025}:8025"
+
+  playwright:
+    build:
+      context: .
+      dockerfile: .dockerfile/Dockerfile.e2e
+    env_file:
+      - .env.e2e.local
+    environment:
+      PLAYWRIGHT_BASE_URL: http://daeia
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
+      HOME: /tmp
+    user: "${UID:-1000}:${GID:-1000}"
+    working_dir: /workspace/app
+    volumes:
+      - ./app:/workspace/app
+      - playwright_node_modules:/workspace/app/node_modules
+    depends_on:
+      daeia:
+        condition: service_healthy
+    ipc: host
+
+volumes:
+  mysql_e2e_data:
+  playwright_node_modules:
