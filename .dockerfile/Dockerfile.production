@@ -1,0 +1,40 @@
+# Production image: PHP and Composer base references are supplied with digests.
+ARG COMPOSER_BASE_IMAGE
+ARG PHP_BASE_IMAGE
+FROM ${COMPOSER_BASE_IMAGE} AS composer
+FROM ${PHP_BASE_IMAGE}
+
+ENV APP_DEFAULT_TIMEZONE=Europe/Paris \
+    DEBUG=false \
+    COMPOSER_ALLOW_SUPERUSER=1
+
+# Refresh Debian security fixes, then install the libraries needed by CakePHP.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
+        curl \
+        libicu-dev \
+        libzip-dev \
+        libonig-dev \
+        libfreetype6-dev \
+        libjpeg62-turbo-dev \
+        libpng-dev \
+        unzip \
+    && rm -rf /var/lib/apt/lists/*
+
+RUN docker-php-ext-configure intl \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg \
+    && docker-php-ext-install intl gd mbstring pdo_mysql zip
+
+RUN a2enmod rewrite \
+    && printf '%s\n' 'display_errors=Off' 'log_errors=On' 'expose_php=Off' \
+       > /usr/local/etc/php/conf.d/zz-production.ini
+
+COPY --from=composer /usr/bin/composer /usr/local/bin/composer
+WORKDIR /var/www/html
+COPY app/ /var/www/html/
+
+RUN composer install --no-dev --no-interaction --prefer-dist --no-progress \
+    && chown -R root:root /var/www/html \
+    && chown -R www-data:www-data /var/www/html/logs /var/www/html/tmp \
+    && chmod -R u+rwX,g+rX,o-rwx /var/www/html/logs /var/www/html/tmp

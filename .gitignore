@@ -1,6 +1,7 @@
 # Configuration locale et secrets : conserver uniquement les modèles .env.example.
 /.env
 /.env.backup
+/.env.production
 /.env.local
 /.env.*.local
 /.env.e2e.local

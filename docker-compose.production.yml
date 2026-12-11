@@ -1,0 +1,44 @@
+name: ${PROD_COMPOSE_PROJECT_NAME:-gdaetf2-production}
+
+services:
+  daeia:
+    image: ${PROD_APP_IMAGE:?Renseigner PROD_APP_IMAGE dans .env.production}
+    build:
+      context: .
+      dockerfile: .dockerfile/Dockerfile.production
+      args:
+        PHP_BASE_IMAGE: ${PROD_PHP_BASE_IMAGE:?Renseigner PROD_PHP_BASE_IMAGE avec tag et digest}
+        COMPOSER_BASE_IMAGE: ${PROD_COMPOSER_BASE_IMAGE:?Renseigner PROD_COMPOSER_BASE_IMAGE avec tag et digest}
+
+    env_file:
+      - .env
+
+    environment:
+      DEBUG: "false"
+      APP_DEFAULT_TIMEZONE: Europe/Paris
+      TZ: Europe/Paris
+
+    restart: unless-stopped
+
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          status=$$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:80) || exit 1;
+          case "$$status" in 2??|3??|403) exit 0 ;; *) exit 1 ;; esac
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 30s
+
+    ports:
+      - "127.0.0.1:${PROD_HTTP_PORT:-8080}:80"
+
+    security_opt:
+      - no-new-privileges:true
+
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "5"

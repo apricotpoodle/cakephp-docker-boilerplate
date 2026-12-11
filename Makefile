@@ -77,6 +77,7 @@ help.all:
 	@printf "  $(GREEN)make ps$(RESET)               Affiche l'état des conteneurs.\n"
 	@printf "  $(GREEN)make logs$(RESET)             Affiche les logs du service PHP.\n"
 	@printf "  $(GREEN)make config$(RESET)           Valide et affiche la configuration Docker Compose.\n"
+	@printf "  $(GREEN)make help.images$(RESET)      Images, mises à jour et sécurité.\n"
 	@printf "\n$(PURPLE)Gestion du Réseau :$(RESET)\n"
 	@printf "  $(GREEN)make network.list$(RESET)     Liste les réseaux Docker.\n"
 	@printf "  $(GREEN)make network.inspect$(RESET)  Inspecte un réseau spécifique.\n"
@@ -158,7 +159,21 @@ help:
 	@printf "  $(GREEN)make help.tests$(RESET)        Tests et rapports.\n"
 	@printf "  $(GREEN)make help.maintenance$(RESET)  Maintenance et dépendances.\n"
 	@printf "  $(GREEN)make help.docker$(RESET)       Docker et réseau.\n"
+	@printf "  $(GREEN)make help.images$(RESET)       Images, mises à jour et sécurité.\n"
 	@printf "  $(GREEN)make help.all$(RESET)          Catalogue complet.\n"
+
+## help.images: Affiche les commandes d’images, mises à jour et sécurité
+help.images:
+	@printf "\n$(GREEN)Images, mises à jour et sécurité$(RESET)\n\n"
+	@printf "  $(GREEN)make images.dev.refresh$(RESET)  Rafraîchir les images de développement.\n"
+	@printf "  $(GREEN)make images.e2e.refresh$(RESET) Rafraîchir les images E2E déclarées.\n"
+	@printf "  $(GREEN)make security.audit$(RESET)    Auditer Composer et npm.\n"
+	@printf "  $(GREEN)make composer.update$(RESET)   Mettre à jour les dépendances PHP et composer.lock.\n"
+	@printf "  $(GREEN)make prod.images.validate$(RESET) Valider la configuration de production.\n"
+	@printf "  $(GREEN)make prod.images.update$(RESET) Reconstruire et redémarrer l’image de production.\n"
+	@printf "  $(GREEN)make test.e2e$(RESET)          Valider l’application avec la pile E2E.\n"
+	@printf "\n$(YELLOW)La production exige des références PHP et Composer avec digest SHA-256.\n$(RESET)"
+	@printf "$(YELLOW)La mise à jour reconstruit le code du checkout propre actuellement déployé.\n$(RESET)"
 
 ## help.tests: Affiche les commandes de test et de vérification
 help.tests:
@@ -237,8 +252,41 @@ setup:
 ## init: Initialise complètement le projet (dépend de setup)
 init: setup
 	@printf "$(DOCKER_ICO)$(BLUE) Construction et démarrage des conteneurs...$(RESET)\n"
-	@docker compose build --build-arg UID=$(UID) --build-arg GID=$(GID)
+	@docker compose build --pull --build-arg UID=$(UID) --build-arg GID=$(GID)
 	@docker compose up -d --remove-orphans
+
+## images.dev.refresh: Rafraîchit toutes les images de la pile locale
+images.dev.refresh:
+	@docker compose pull --ignore-buildable
+	@docker compose build --pull --no-cache --build-arg UID=$(UID) --build-arg GID=$(GID) daeia
+	@docker compose up -d --remove-orphans --force-recreate
+
+## images.e2e.refresh: Rafraîchit les images de la pile E2E isolée
+images.e2e.refresh:
+	@test -f .env.e2e.local || { echo "Refus : créez .env.e2e.local depuis .env.e2e.example."; exit 2; }
+	@docker compose --project-name "$(E2E_PROJECT_NAME)" --env-file .env.e2e.local -f docker-compose.e2e.yml pull mysql mailpit
+	@docker compose --project-name "$(E2E_PROJECT_NAME)" --env-file .env.e2e.local -f docker-compose.e2e.yml build --pull --no-cache daeia playwright
+
+## prod.images.validate: Valide les fichiers et les références de production
+prod.images.validate:
+	@test -f .env.production || { echo "Refus : copiez .env.production.example vers .env.production et renseignez les références."; exit 2; }
+	@test -f .env || { echo "Refus : le fichier .env de production est absent."; exit 2; }
+	@for key in PROD_PHP_BASE_IMAGE PROD_COMPOSER_BASE_IMAGE; do \
+		image=$$(sed -n "s/^$$key=//p" .env.production | tail -n 1); \
+		printf '%s' "$$image" | grep -Eq '^.+@sha256:[0-9a-f]{64}$$' || { echo "Refus : $$key doit être une référence d’image fixée par digest SHA-256."; exit 2; }; \
+	done
+	@app_image=$$(sed -n 's/^PROD_APP_IMAGE=//p' .env.production | tail -n 1); \
+	case "$$app_image" in *:latest|latest|"") echo "Refus : PROD_APP_IMAGE doit porter un tag de livraison explicite, différent de latest."; exit 2 ;; esac
+	@docker compose --env-file .env.production -f docker-compose.production.yml config --quiet
+
+## prod.images.update: Reconstruit et redémarre l’image de production
+prod.images.update: prod.images.validate
+	@test -z "$$(git status --porcelain)" || { echo "Refus : le dépôt racine contient des modifications locales."; exit 2; }
+	@test -z "$$(git -C app status --porcelain)" || { echo "Refus : le dépôt app contient des modifications locales."; exit 2; }
+	@printf "Mise à jour de production depuis racine %s et app %s\n" "$$(git rev-parse --short HEAD)" "$$(git -C app rev-parse --short HEAD)"
+	@docker compose --env-file .env.production -f docker-compose.production.yml build --pull --no-cache daeia
+	@docker compose --env-file .env.production -f docker-compose.production.yml up -d --no-deps --force-recreate daeia
+	@docker compose --env-file .env.production -f docker-compose.production.yml ps daeia
 
 ## up: Démarre les conteneurs
 up:
@@ -328,6 +376,18 @@ shell: php.bash
 composer.install:
 	@printf "$(COMP_ICO)$(BLUE) Installation des dépendances Composer...$(RESET)\n"
 	@docker compose exec -e XDEBUG_MODE=off -u www-data $(PHP_SERVICE_NAME) composer install --no-interaction --prefer-dist
+
+## composer.audit: Audite les dépendances Composer verrouillées
+composer.audit:
+	@docker compose exec -T -e XDEBUG_MODE=off -u www-data $(PHP_SERVICE_NAME) composer audit
+
+## e2e.dependencies.audit: Audite les dépendances npm verrouillées pour Playwright
+e2e.dependencies.audit:
+	@test -f .env.e2e.local || { echo "Refus : créez .env.e2e.local depuis .env.e2e.example."; exit 2; }
+	@docker compose --project-name "$(E2E_PROJECT_NAME)" --env-file .env.e2e.local -f docker-compose.e2e.yml run --build --rm --no-deps playwright npm audit --audit-level=high
+
+## security.audit: Audite les dépendances Composer et npm
+security.audit: composer.audit e2e.dependencies.audit
 
 ## composer.update: Met à jour les dépendances Composer
 composer.update:

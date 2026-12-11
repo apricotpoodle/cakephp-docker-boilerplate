@@ -1,0 +1,22 @@
+# Never send credentials, Git metadata, local dependencies or runtime output
+# into the production build context.
+.git
+**/.git
+.env
+.env.*
+**/.env
+**/.env.*
+*.pem
+*.key
+localhost.*
+app/vendor
+app/node_modules
+app/tmp
+app/logs
+app/.phpunit.cache
+app/test-results
+app/playwright-report
+app/docs
+app/tests
+app/context*.txt
+app/config/app_local.php
