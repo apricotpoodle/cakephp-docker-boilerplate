@@ -17,6 +17,7 @@ services:
       APP_DEFAULT_TIMEZONE: Europe/Paris
       DEBUG: "false"
       TZ: Europe/Paris
+      APP_FULL_BASE_URL: http://daeia
       MAIL_MAILER: smtp
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
@@ -31,7 +32,7 @@ services:
       mailpit:
         condition: service_started
     healthcheck:
-      test: ["CMD-SHELL", "status=$$(curl -sS -o /dev/null -w '%{http_code}' http://localhost:80) || exit 1; case \"$$status\" in 2??|3??|403) exit 0 ;; *) exit 1 ;; esac"]
+      test: ["CMD-SHELL", "status=$$(curl -sS -o /dev/null -w '%{http_code}' -H 'Host: daeia' http://localhost:80) || exit 1; case \"$$status\" in 2??|3??|403) exit 0 ;; *) exit 1 ;; esac"]
       interval: 5s
       timeout: 5s
       retries: 20

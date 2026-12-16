@@ -167,14 +167,19 @@ make test.e2e
 ```
 
 La cible refuse toute base autre que le service `mysql` et le schéma
-`daetf2_e2e`, applique les migrations, crée le compte synthétique, lance
-Playwright puis retire les conteneurs, le réseau et les volumes de cette seule
-pile. Le fichier CakePHP local ignoré de l'application est remplacé dans le
-conteneur par une configuration E2E contrôlée. Le rapport HTML reste dans
+`daetf2_e2e`, applique les migrations, crée les comptes et références
+synthétiques, lance Playwright puis retire les conteneurs, le réseau et les
+volumes de cette seule pile. La configuration CakePHP locale, ignorée dans
+l'application, est remplacée dans le conteneur par une configuration E2E
+contrôlée. Le rapport HTML reste dans
 `app/playwright-report/`; les vidéos de chaque exécution ainsi que les traces et
 captures d'échec restent dans `app/test-results/`. Ces dossiers sont ignorés
 par Git. Mailpit E2E est disponible sur `http://localhost:18025` par défaut ;
-le serveur de développement conserve ses ports habituels.
+le serveur de développement conserve ses ports habituels. Les scénarios
+couvrent le circuit Pôle → RRH à deux étapes et un circuit distinct à quatre
+étapes, avec vérification des courriels de validation, du refus terminal à la
+quatrième étape et de la remise à zéro après la deuxième. La remise à zéro
+supprime le cycle sans envoyer de courriel d’annulation.
 
 ### Couverture de code
 
