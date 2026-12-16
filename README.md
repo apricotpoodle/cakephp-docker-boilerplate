@@ -70,13 +70,14 @@ et, si les certificats sont présents, sur
 
 ## Configuration d'environnement
 
-Le fichier `.env` est local et ne doit jamais être commité. Il contient notamment les accès MySQL, les paramètres SMTP et les clés CakePHP.
+Le fichier `.env` est local et ne doit jamais être commité. Il contient notamment les accès MySQL, les paramètres SMTP et les clés CakePHP. Configurez `APP_FULL_BASE_URL` avec l'URL publique complète de l'application, schéma et hôte compris, ainsi que le port non standard et le chemin de base s'il y en a.
 
 | Variable | Rôle |
 | --- | --- |
 | `COMPOSE_PROJECT_NAME` | Nom isolé des conteneurs de ce checkout. |
 | `PROJECT_NETWORK` / `PROJECT_SUBNET` | Réseau Docker externe du projet. |
 | `FORWARD_APACHE_PORT` / `FORWARD_APACHE_PORT_HTTPS` | Ports HTTP et HTTPS publiés sur l'hôte. |
+| `APP_FULL_BASE_URL` | URL canonique des liens de courriel, avec schéma, hôte, port non standard et chemin de base éventuels. |
 | `DATABASE_URL` | Connexion MySQL utilisée par l'application. |
 | `DATABASE_TEST_URL` | Connexion MySQL réservée à PHPUnit ; elle doit viser `daetf2_test`. |
 | `MAIL_*` | Paramètres du serveur SMTP ; Mailpit est proposé en local. |
